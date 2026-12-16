@@ -3,7 +3,7 @@
 
 import asyncio
 import logging
-from langgraph.graph import END, START, StateGraph
+from langgraph.graph import START, StateGraph
 
 from src.prose.graph.prose_continue_node import prose_continue_node
 from src.prose.graph.prose_fix_node import prose_fix_node
@@ -39,7 +39,6 @@ def build_graph():
             "fix": "prose_fix",
             "zap": "prose_zap",
         },
-        END,
     )
     return builder.compile()
 
