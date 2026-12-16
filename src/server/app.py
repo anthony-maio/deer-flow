@@ -5,13 +5,13 @@ import base64
 import json
 import logging
 import os
-from typing import List, cast
+from typing import Any, List, cast
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
-from langchain_core.messages import AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import Command
 
 from src.graph.builder import build_graph_with_memory
@@ -112,7 +112,7 @@ async def _astream_workflow_generator(
                     "interrupt",
                     {
                         "thread_id": thread_id,
-                        "id": event_data["__interrupt__"][0].ns[0],
+                        "id": event_data["__interrupt__"][0].id,
                         "role": "assistant",
                         "content": event_data["__interrupt__"][0].value,
                         "finish_reason": "interrupt",
@@ -124,11 +124,13 @@ async def _astream_workflow_generator(
                 )
             continue
         message_chunk, message_metadata = cast(
-            tuple[AIMessageChunk, dict[str, any]], event_data
+            tuple[AIMessage | ToolMessage, dict[str, Any]], event_data
         )
         event_stream_message: dict[str, any] = {
             "thread_id": thread_id,
-            "agent": agent[0].split(":")[0],
+            "agent": (
+                agent[0].split(":")[0] if agent else message_metadata["langgraph_node"]
+            ),
             "id": message_chunk.id,
             "role": "assistant",
             "content": message_chunk.content,
@@ -141,20 +143,20 @@ async def _astream_workflow_generator(
             # Tool Message - Return the result of the tool call
             event_stream_message["tool_call_id"] = message_chunk.tool_call_id
             yield _make_event("tool_call_result", event_stream_message)
-        else:
-            # AI Message - Raw message tokens
+        elif isinstance(message_chunk, AIMessage):
+            tool_call_chunks = (
+                message_chunk.tool_call_chunks
+                if isinstance(message_chunk, AIMessageChunk)
+                else []
+            )
             if message_chunk.tool_calls:
                 # AI Message - Tool Call
                 event_stream_message["tool_calls"] = message_chunk.tool_calls
-                event_stream_message["tool_call_chunks"] = (
-                    message_chunk.tool_call_chunks
-                )
+                event_stream_message["tool_call_chunks"] = tool_call_chunks
                 yield _make_event("tool_calls", event_stream_message)
-            elif message_chunk.tool_call_chunks:
+            elif tool_call_chunks:
                 # AI Message - Tool Call Chunks
-                event_stream_message["tool_call_chunks"] = (
-                    message_chunk.tool_call_chunks
-                )
+                event_stream_message["tool_call_chunks"] = tool_call_chunks
                 yield _make_event("tool_call_chunks", event_stream_message)
             else:
                 # AI Message - Raw message tokens
