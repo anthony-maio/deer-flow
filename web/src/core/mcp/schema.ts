@@ -5,6 +5,7 @@ import { z } from "zod";
 
 export const MCPConfigSchema = z.object({
   mcpServers: z.record(
+    z.string(),
     z.union(
       [
         z.object({
@@ -17,7 +18,7 @@ export const MCPConfigSchema = z.object({
             })
             .optional(),
           env: z
-            .record(z.string(), {
+            .record(z.string(), z.string(), {
               message: "`env` must be an object of key-value pairs",
             })
             .optional(),
@@ -43,7 +44,7 @@ export const MCPConfigSchema = z.object({
               },
             ),
           env: z
-            .record(z.string(), {
+            .record(z.string(), z.string(), {
               message: "`env` must be an object of key-value pairs",
             })
             .optional(),

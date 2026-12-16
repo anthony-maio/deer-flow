@@ -53,18 +53,12 @@ export function AddMCPServerDialog({
     }
     const result = MCPConfigSchema.safeParse(JSON.parse(value));
     if (!result.success) {
-      if (result.error.errors[0]) {
-        const error = result.error.errors[0];
-        if (error.code === "invalid_union") {
-          if (error.unionErrors[0]?.errors[0]) {
-            setValidationError(error.unionErrors[0].errors[0].message);
-            return;
-          }
-        }
-      }
-      const errorMessage =
-        result.error.errors[0]?.message ?? "Validation failed";
-      setValidationError(errorMessage);
+      const issue = result.error.issues[0];
+      const message =
+        issue?.code === "invalid_union"
+          ? (issue.errors[0]?.[0]?.message ?? issue.message)
+          : issue?.message;
+      setValidationError(message ?? "Validation failed");
       return;
     }
 
